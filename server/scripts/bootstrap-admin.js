@@ -1,0 +1,28 @@
+import 'dotenv/config'
+import bcrypt from 'bcryptjs'
+import mongoose from 'mongoose'
+import { connectDatabase } from '../src/config/db.js'
+import User from '../src/models/User.js'
+
+const name = process.env.BOOTSTRAP_ADMIN_NAME?.trim()
+const email = process.env.BOOTSTRAP_ADMIN_EMAIL?.trim().toLowerCase()
+const password = process.env.BOOTSTRAP_ADMIN_PASSWORD
+
+if (!name || !email || !password) {
+  throw new Error('BOOTSTRAP_ADMIN_NAME, BOOTSTRAP_ADMIN_EMAIL and BOOTSTRAP_ADMIN_PASSWORD are required.')
+}
+if (password.length < 16) throw new Error('The initial admin password must be at least 16 characters.')
+
+try {
+  await connectDatabase()
+  const activeAdmin = await User.exists({ role: 'ADMIN', active: true })
+  if (activeAdmin) throw new Error('An active administrator already exists; use the authenticated user-management API.')
+  const existing = await User.exists({ email })
+  if (existing) throw new Error('That email is already registered; no account was changed.')
+
+  const passwordHash = await bcrypt.hash(password, 12)
+  const admin = await User.create({ name, email, passwordHash, role: 'ADMIN', active: true })
+  console.info(`Created the initial administrator account for ${admin.email}. Remove bootstrap values from the environment now.`)
+} finally {
+  await mongoose.disconnect()
+}
