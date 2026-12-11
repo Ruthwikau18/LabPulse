@@ -9,6 +9,7 @@ import issueRoutes from './routes/issues.js'
 import analyticsRoutes from './routes/analytics.js'
 import auditLogRoutes from './routes/auditLogs.js'
 import verificationHistoryRoutes from './routes/verificationHistory.js'
+import siteRoutes from './routes/site.js'
 import userRoutes from './routes/users.js'
 import { AppError } from './utils/http.js'
 
@@ -29,13 +30,16 @@ app.use((req, _res, next) => {
   console.info(JSON.stringify({ level: 'info', method: req.method, path: req.path, at: new Date().toISOString() }))
   next()
 })
-app.use('/api/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: 'draft-8', legacyHeaders: false }))
+app.use('/api/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, limit: 15, standardHeaders: 'draft-8', legacyHeaders: false }))
+app.use('/api/auth/register', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false }))
+app.use('/api/contact', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-8', legacyHeaders: false }))
 
 app.get('/health', (_req, res) => {
   const connected = mongoose.connection.readyState === 1
   return res.status(connected ? 200 : 503).json({ success: connected, data: { status: connected ? 'ok' : 'degraded', database: connected ? 'connected' : 'disconnected', timestamp: new Date().toISOString() } })
 })
 app.use('/api/auth', authRoutes)
+app.use('/api', siteRoutes)
 app.use('/api', catalogRoutes)
 app.use('/api/issues', issueRoutes)
 app.use('/api/analytics', analyticsRoutes)

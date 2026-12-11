@@ -1,0 +1,5 @@
+name,assetTag,type,labCode,notes
+Sample Workstation 11,DEMO-CL-01-PC-11,Desktop computer,CL-01,Demonstration sample row
+Sample Workstation 12,DEMO-CL-01-PC-12,Desktop computer,CL-01,Demonstration sample row
+Sample Oscilloscope 01,DEMO-CL-02-OSC-01,Lab equipment,CL-02,Demonstration sample row
+Sample Projector 02,DEMO-DS-01-PROJ-02,Lab equipment,DS-01,Demonstration sample row

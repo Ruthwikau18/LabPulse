@@ -35,7 +35,7 @@ for (const [role, email, name, passwordHash] of [
 ]) {
   const user = await User.findOneAndUpdate(
     { email: email.toLowerCase() },
-    { $setOnInsert: { name, email, role, passwordHash, active: true } },
+    { $set: { name, email, role, passwordHash, active: true } },
     { returnDocument: 'after', upsert: true, setDefaultsOnInsert: true },
   )
   users[role] = user
@@ -78,11 +78,11 @@ for (let index = 0; index < 10; index += 1) {
 }
 
 const demoIssues = [
-  { status: 'REPORTED', assetIndex: 0, ageDays: 1 },
-  { status: 'ACKNOWLEDGED', assetIndex: 10, ageDays: 2 },
-  { status: 'UNDER_REPAIR', assetIndex: 20, ageDays: 3 },
-  { status: 'REPAIR_COMPLETED_PENDING_VERIFICATION', assetIndex: 1, ageDays: 4 },
-  { status: 'VERIFIED', assetIndex: 11, ageDays: 8 },
+  { status: 'REPORTED', priority: 'HIGH', assetIndex: 0, ageDays: 1 },
+  { status: 'ACKNOWLEDGED', priority: 'MEDIUM', assetIndex: 10, ageDays: 2 },
+  { status: 'UNDER_REPAIR', priority: 'CRITICAL', assetIndex: 20, ageDays: 3 },
+  { status: 'REPAIR_COMPLETED_PENDING_VERIFICATION', priority: 'MEDIUM', assetIndex: 1, ageDays: 4 },
+  { status: 'VERIFIED', priority: 'LOW', assetIndex: 11, ageDays: 8 },
 ]
 const equipmentState = {
   REPORTED: 'FAULTY',
@@ -106,6 +106,7 @@ for (let index = 0; index < demoIssues.length; index += 1) {
     equipment: asset._id,
     category: categories[index % categories.length]._id,
     description: 'Sample data for a local development walkthrough; not a real campus report.',
+    priority: sample.priority,
     status: sample.status,
     assignedTechnician: technician,
     diagnosis: sample.status === 'REPORTED' || sample.status === 'ACKNOWLEDGED' ? undefined : 'Sample diagnosis recorded for the walkthrough.',

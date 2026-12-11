@@ -1,7 +1,11 @@
 import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import { body, param } from 'express-validator'
+import AuditLog from '../models/AuditLog.js'
+import Issue from '../models/Issue.js'
+import RepairRecord from '../models/RepairRecord.js'
 import User from '../models/User.js'
+import VerificationRecord from '../models/VerificationRecord.js'
 import { authenticate, authorize } from '../middleware/auth.js'
 import { validate } from '../middleware/validate.js'
 import { AppError, sendData } from '../utils/http.js'
@@ -95,6 +99,39 @@ router.patch('/:id/password',
     ).select('name email role active')
     if (!user) throw new AppError(404, 'User not found.')
     return sendData(res, { id: user.id, name: user.name, role: user.role })
+  },
+)
+
+router.delete('/:id',
+  param('id').isMongoId().withMessage('Invalid user identifier.'),
+  validate,
+  async (req, res) => {
+    if (String(req.params.id) === String(req.user._id)) {
+      throw new AppError(400, 'You cannot delete your own account.')
+    }
+    const target = await User.findById(req.params.id).select('name email role active')
+    if (!target) throw new AppError(404, 'User not found.')
+    if (target.role === 'ADMIN' && target.active) {
+      const activeAdmins = await User.countDocuments({ role: 'ADMIN', active: true })
+      if (activeAdmins <= 1) throw new AppError(409, 'The last active administrator cannot be deleted.')
+    }
+    const [hasIssues, hasRepairs, hasVerifications] = await Promise.all([
+      Issue.exists({ $or: [{ reporter: target._id }, { assignedTechnician: target._id }] }),
+      RepairRecord.exists({ technician: target._id }),
+      VerificationRecord.exists({ verifier: target._id }),
+    ])
+    if (hasIssues || hasRepairs || hasVerifications) {
+      throw new AppError(409, 'This account is linked to ticket history. Deactivate it instead to preserve audit records.')
+    }
+    await User.deleteOne({ _id: target._id })
+    await AuditLog.create({
+      actor: req.user._id,
+      action: 'USER_DELETED',
+      entityType: 'User',
+      entityId: target._id,
+      metadata: { role: target.role },
+    })
+    return sendData(res, { deleted: true, id: req.params.id })
   },
 )
 

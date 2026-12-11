@@ -2,6 +2,7 @@ import { Router } from 'express'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
 import { body } from 'express-validator'
+import AuditLog from '../models/AuditLog.js'
 import User from '../models/User.js'
 import { authenticate } from '../middleware/auth.js'
 import { validate } from '../middleware/validate.js'
@@ -12,6 +13,7 @@ const router = Router()
 router.post('/login',
   body('email').isEmail().withMessage('Enter a valid campus email address.').normalizeEmail(),
   body('password').isString().isLength({ min: 8, max: 128 }).withMessage('Enter a valid password.'),
+  body('portal').optional().isIn(['user', 'admin']).withMessage('Select a valid login portal.'),
   validate,
   async (req, res) => {
     const user = await User.findOne({ email: req.body.email, active: true }).select('+passwordHash')
@@ -19,11 +21,54 @@ router.post('/login',
       throw new AppError(401, 'Email or password is incorrect.')
     }
 
+    if (req.body.portal === 'admin' && user.role !== 'ADMIN') {
+      throw new AppError(403, 'Administrator access required. Please sign in through the User Login portal.')
+    }
+    if (req.body.portal === 'user' && user.role === 'ADMIN') {
+      throw new AppError(403, 'Administrator accounts must sign in through the Admin Login portal.')
+    }
+
     const token = jwt.sign({ sub: user.id, role: user.role }, process.env.JWT_SECRET, { expiresIn: '8h', issuer: 'labpulse' })
     return sendData(res, {
       token,
       user: { id: user.id, name: user.name, email: user.email, role: user.role },
     })
+  },
+)
+
+router.post('/register',
+  body('name').isString().trim().isLength({ min: 2, max: 100 }).withMessage('Full name must be 2–100 characters.'),
+  body('email').isEmail().withMessage('Enter a valid campus email address.').normalizeEmail(),
+  body('password').isString().isLength({ min: 8, max: 128 }).withMessage('Password must be at least 8 characters.'),
+  body('confirmPassword').optional().isString()
+    .custom((value, { req }) => value === req.body.password).withMessage('Password and confirmation must match.'),
+  validate,
+  async (req, res) => {
+    const existing = await User.exists({ email: req.body.email })
+    if (existing) throw new AppError(409, 'An account with this email already exists.')
+
+    const passwordHash = await bcrypt.hash(req.body.password, 12)
+    // Public registration always creates a standard Student user account; elevated roles are admin-assigned.
+    const user = await User.create({
+      name: req.body.name,
+      email: req.body.email,
+      role: 'STUDENT',
+      passwordHash,
+      active: true,
+    })
+
+    await AuditLog.create({
+      actor: user._id,
+      action: 'USER_REGISTERED',
+      entityType: 'User',
+      entityId: user._id,
+      metadata: { role: 'STUDENT' },
+    })
+
+    return sendData(res, {
+      registered: true,
+      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+    }, 201)
   },
 )
 

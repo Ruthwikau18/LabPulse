@@ -15,14 +15,26 @@ if (password.length < 16) throw new Error('The initial admin password must be at
 
 try {
   await connectDatabase()
-  const activeAdmin = await User.exists({ role: 'ADMIN', active: true })
-  if (activeAdmin) throw new Error('An active administrator already exists; use the authenticated user-management API.')
-  const existing = await User.exists({ email })
-  if (existing) throw new Error('That email is already registered; no account was changed.')
-
   const passwordHash = await bcrypt.hash(password, 12)
-  const admin = await User.create({ name, email, passwordHash, role: 'ADMIN', active: true })
-  console.info(`Created the initial administrator account for ${admin.email}. Remove bootstrap values from the environment now.`)
+  const existing = await User.findOne({ email })
+  if (existing) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('An account with the bootstrap email already exists; use the authenticated user-management API.')
+    }
+    existing.name = name
+    existing.passwordHash = passwordHash
+    existing.role = 'ADMIN'
+    existing.active = true
+    await existing.save()
+    console.info(`Synced the administrator account for ${existing.email}. Remove bootstrap values from the environment now.`)
+  } else {
+    if (process.env.NODE_ENV === 'production') {
+      const activeAdmin = await User.exists({ role: 'ADMIN', active: true })
+      if (activeAdmin) throw new Error('An active administrator already exists; use the authenticated user-management API.')
+    }
+    const admin = await User.create({ name, email, passwordHash, role: 'ADMIN', active: true })
+    console.info(`Created the initial administrator account for ${admin.email}. Remove bootstrap values from the environment now.`)
+  }
 } finally {
   await mongoose.disconnect()
 }

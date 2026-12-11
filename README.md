@@ -6,27 +6,28 @@ The workspace starts as a React/Vite client and an Express/Mongoose API in a sin
 
 ## What is implemented
 
-- React dashboard, ticket queue, equipment availability, verification queue, analytics and sign-in views.
+- Public Home (`/`), About (`/about`), and Contact Us (`/contact`) landing pages with a top navbar (**Home**, **About**, **Contact Us**, **Login**) and a Contact Us inquiry form stored in MongoDB.
+- Separate **User Login** (`/login`), **Registration** (`/register` — creates a standard user account without auto-login), and **Admin Login** (`/admin-login`) portals enforced on the backend.
+- Administrator-only Website & Inquiries management (`/manage-site`) and full **Add / Edit / Delete** controls across users, labs, equipment, fault categories, and tickets (`DELETE /api/users/:id`, `/api/labs/:id`, `/api/equipment/:id`, `/api/fault-categories/:id`, `/api/issues/:id`).
+- React dashboard, ticket queue (search, status/priority filtering, sorting, server-side pagination), equipment availability, verification queue, analytics, and sign-in views.
+- Dedicated fault reporting page (`/report`) and quick report modal supporting priority (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`) and optional fault image upload via Multer (JPG/PNG/WebP ≤ 3 MB) served through an authorization-checked attachment endpoint (`/api/issues/:id/attachment`).
 - Personalized student overview with own report metrics and campus equipment availability.
-- Ticket detail pages with repair notes and a chronological status-history timeline.
-- Administrator-only account directory for creating campus accounts, filtering by role/status, and deactivating/reactivating access.
-- Administrator-only account editing for name, campus email, and role, with last-administrator protection.
-- Self-service profile page for updating display names while keeping role and campus email administrator-managed.
-- Authenticated password changes with current-password verification and confirmation matching.
-- Administrator-only temporary password resets for other campus accounts.
-- Sidebar settings navigation opens the self-service account profile.
-- Administrator-only labs and inventory page for adding/editing locations and equipment while preserving workflow-managed equipment status.
+- Ticket detail pages with protected image evidence preview, repair notes, verification records, inline workflow actions, and chronological status-history timeline.
+- Live Socket.IO notification popover with unread counter and direct ticket navigation.
+- Administrator-only account directory for creating campus accounts, filtering by role/status, editing identity/role, resetting temporary passwords, and deactivating/reactivating access with last-administrator protection.
+- Self-service profile (`/profile`) and workspace preferences (`/settings`) pages, including current-password-verified password rotation.
+- Administrator-only laboratory management (`/labs`) and equipment inventory (`/manage-inventory`) pages, including bulk Equipment CSV import (`POST /api/equipment/import`) and downloadable CSV template (`GET /api/equipment/template.csv`) plus sample CSV templates in `database/templates/`.
 - Administrator-only fault-category directory for adding, filtering, and deactivating/reactivating report categories.
-- Administrator-only audit log for reviewing ticket actions and opening their ticket histories.
+- Administrator-only audit log for reviewing ticket and catalog actions and opening ticket histories.
 - Lab assistant/admin verification history with decision reasons and links back to ticket timelines.
-- Technician-only repair history for assigned tickets, searchable by ticket, asset, category, and repair notes.
-- Administrator-only, status-filtered ticket CSV export with spreadsheet-formula escaping.
-- Express API with JWT authentication, role checks, validation, request limits, security headers and health check.
-- MongoDB models for users, labs, equipment, categories, issues, assignments, repairs, verification, status history and audit logs.
+- Technician-only repair history (`/my-work`) and queue scopes (`Available queue` vs `My assigned`) with inline repair actions.
+- Analytics and reports page (`/analytics`) computing average resolution time, total/per-asset equipment downtime, repeat faults by `(equipment, category)`, priority breakdown, and weekly trends from MongoDB aggregations.
+- Administrator-only, status/priority/lab-filtered ticket CSV export with spreadsheet-formula escaping.
+- Express API with JWT authentication, role checks, validation, request limits, security headers, Multer upload limits, and `/health` check.
+- MongoDB models for users, labs, equipment, categories, issues, assignments, repairs, verification, status history, and audit logs.
 - Atomic ticket claiming and MongoDB transactions for report/repair/verification state changes.
-- Permission-scoped issue lists and socket rooms; updates disclose only ticket ID and state.
-- Local-only sample seeding (3 labs, 30 computers, 10 other items, four roles and sample tickets).
-- Responsive layouts and empty, loading, form-error and API-error states.
+- Local-only sample seeding (3 labs, 30 computers, 10 other items, four roles, and sample tickets).
+- Responsive layouts and empty, loading, form-error, and API-error states.
 
 The supplied social-media references could not be inspected without Instagram access. Visual choices follow the written brief, not guessed reel content.
 
@@ -91,18 +92,21 @@ Authenticated routes use `Authorization: Bearer <JWT>`.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
-| `POST` | `/api/auth/login` | Sign in |
+| `POST` | `/api/auth/login` | Sign in (`portal`: `user` \| `admin`) |
+| `POST` | `/api/auth/register` | Register a new campus user account (`STUDENT` role, no auto-login) |
 | `GET` | `/api/auth/me` | Current account |
 | `PATCH` | `/api/auth/profile` | Update the authenticated user's display name |
 | `PATCH` | `/api/auth/password` | Change the authenticated user's password after verifying the current password |
+| `GET`, `PATCH` | `/api/site` | Read public Home/About/Contact copy; update website copy (admin only) |
+| `POST`, `GET`, `PATCH`, `DELETE` | `/api/contact` | Submit public Contact Us inquiry; view/resolve/delete inquiries (admin only) |
 | `GET` | `/api/labs` | Active laboratories |
 | `GET` | `/api/labs/manage` | All laboratories, including inactive (admin only) |
 | `GET` | `/api/fault-categories` | Active fault categories |
 | `GET` | `/api/fault-categories/manage` | All fault categories, including inactive (admin only) |
-| `POST` | `/api/fault-categories` | Add a fault category (admin only) |
+| `POST`, `DELETE` | `/api/fault-categories` | Add or delete a fault category (admin only) |
 | `PATCH` | `/api/fault-categories/:id/active` | Activate/deactivate a category (admin only) |
-| `GET`, `POST`, `PATCH` | `/api/equipment` | Browse/create/edit equipment; state changes remain workflow-controlled |
-| `GET`, `POST` | `/api/issues` | Role-scoped tickets / report a fault |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/api/equipment` | Browse/create/edit/delete equipment; state changes remain workflow-controlled |
+| `GET`, `POST`, `DELETE` | `/api/issues` | Role-scoped tickets / report a fault / admin ticket deletion |
 | `GET` | `/api/issues/my-work` | View the authenticated technician's assigned tickets (technician only; optional `page`, `limit`, and `status`) |
 | `GET` | `/api/issues/export.csv` | Download up to 10,000 tickets as CSV (admin only; optional `status` and `labId` filters) |
 | `GET` | `/api/audit-logs` | View paginated ticket audit events (admin only; optional `page`, `limit`, and `action`) |
@@ -113,8 +117,8 @@ Authenticated routes use `Authorization: Bearer <JWT>`.
 | `POST` | `/api/issues/:id/submit-repair` | Add diagnosis/action and request verification |
 | `POST` | `/api/issues/:id/verify` | Lab assistant/admin approves or returns repair |
 | `GET` | `/api/analytics/summary` | Role-scoped analytics based on stored records |
-| `GET`, `POST`, `PATCH` | `/api/labs` | Admin lab management |
-| `GET`, `POST`, `PATCH` | `/api/users` | Admin account management |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/api/labs` | Admin lab management |
+| `GET`, `POST`, `PATCH`, `DELETE` | `/api/users` | Admin account management |
 | `PATCH` | `/api/users/:id/password` | Set another account's temporary password (admin only) |
 | `GET` | `/health` | API/database health |
 
@@ -122,7 +126,7 @@ Errors use `{ "success": false, "message": "..." }`; successful responses use `{
 
 ## Architecture and project status
 
-See [docs/architecture.md](./docs/architecture.md) for the phase plan, requirements checklist, workflows, schema relationships, evidence checklist, and known gaps.
+See [docs/architecture.md](./docs/architecture.md), [docs/workflow.md](./docs/workflow.md), [docs/api.md](./docs/api.md), and [database/README.md](./database/README.md) for the 9-question project framing, state machines, ER diagram, REST API specification, CSV templates, and test evidence.
 
 ## Deployment
 
@@ -134,7 +138,7 @@ See [docs/architecture.md](./docs/architecture.md) for the phase plan, requireme
 4. Set the API service's `MONGODB_URI` to the Atlas connection string and keep `JWT_SECRET` private. Set `CLIENT_ORIGIN` to the exact deployed frontend origin (for example, `https://labpulse-frontend.onrender.com`, with no trailing slash).
 5. Set the static frontend's `VITE_API_URL` to the API service's origin (for example, `https://labpulse-api.onrender.com`, with no `/api` suffix), then deploy/redeploy the frontend so Vite includes that URL in its build.
 6. Confirm the API health check at `/health`, then test sign-in and the complete repair/verification workflow on the deployed frontend.
-7. Before opening the API publicly, create the first production administrator using a one-off local command connected to the production database. Set `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (16+ characters), and the production `MONGODB_URI` in an uncommitted local `server\.env`, then run `npm run bootstrap-admin -w server` with `NODE_ENV=production`. The script refuses to run if an active administrator already exists and does not create sample users/tickets. Remove the bootstrap values from the local environment immediately afterward.
+7. Before opening the API publicly, create the first production administrator using a one-off local command connected to the production database. Set `BOOTSTRAP_ADMIN_NAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (16+ characters), and the production `MONGODB_URI` in an uncommitted local `server\.env`, then run `npm run bootstrap-admin -w server` with `NODE_ENV=production`. The script refuses to run if an active administrator or any account matching the bootstrap email already exists, and does not create sample users/tickets. Remove the bootstrap values from the local environment immediately afterward.
 8. Create remaining production accounts through the authenticated admin UI; do not use development demo users.
 
 Before deploying, run the local preflight script with production connection values set in `server/.env`:

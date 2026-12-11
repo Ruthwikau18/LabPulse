@@ -14,6 +14,16 @@ const server = http.createServer(app)
 attachRealtime(server, jwt)
 
 const port = Number(process.env.PORT || 5000)
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(JSON.stringify({
+      level: 'error',
+      message: `Port ${port} is already in use. Stop the existing LabPulse server process or change PORT in server/.env.`,
+    }))
+    process.exit(1)
+  }
+  throw error
+})
 server.listen(port, () => {
   console.info(JSON.stringify({ level: 'info', message: `LabPulse API listening on ${port}`, database: connection.name }))
 })

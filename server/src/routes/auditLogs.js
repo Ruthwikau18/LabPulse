@@ -14,6 +14,15 @@ const auditActions = [
   'REPAIR_SUBMITTED',
   'REPAIR_VERIFIED',
   'REPAIR_RETURNED',
+  'ISSUE_DELETED',
+  'EQUIPMENT_IMPORTED',
+  'EQUIPMENT_CREATED',
+  'EQUIPMENT_DELETED',
+  'LAB_CREATED',
+  'LAB_DELETED',
+  'USER_REGISTERED',
+  'USER_DELETED',
+  'SITE_CONTENT_UPDATED',
 ]
 
 router.use(authenticate, authorize('ADMIN'))
@@ -33,7 +42,7 @@ router.get('/',
         .sort({ createdAt: -1, _id: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
-        .select('actor action entityType entityId createdAt')
+        .select('actor action entityType entityId metadata createdAt')
         .lean(),
       AuditLog.countDocuments(filter),
     ])
@@ -46,7 +55,7 @@ router.get('/',
     return sendData(res, {
       items: entries.map((entry) => ({
         ...entry,
-        ticketId: ticketIds.get(String(entry.entityId)) || null,
+        ticketId: entry.entityType === 'Issue' ? (ticketIds.get(String(entry.entityId)) || null) : null,
       })),
       total,
       page,

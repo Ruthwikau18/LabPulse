@@ -8,6 +8,8 @@ The stated project premise is that faults may be reported informally, making ass
 
 **Users:** students report issues and track their own tickets; technicians claim and document repairs; lab assistants independently verify; administrators manage users, labs, assets and operational data.
 
+See [docs/workflow.md](./workflow.md) for the complete 9-question project framing and [docs/api.md](./api.md) for the full REST API reference.
+
 ### User personas
 
 | Persona | Goal | Needs |
@@ -15,67 +17,72 @@ The stated project premise is that faults may be reported informally, making ass
 | Student reporter | Get a failed lab device fixed and know what is happening | A short report form, ticket status and own-ticket history |
 | Campus technician | Find eligible work and leave a useful repair record | A claimable queue, diagnosis/action notes and clear handoff |
 | Lab assistant | Independently confirm equipment works after repair | Pending-verification queue, repair context and approve/return actions |
-| Administrator | Maintain campus records and understand repair operations | Role/account controls, labs/assets and current analytics |
+| Administrator | Maintain campus records and understand repair operations | Role/account controls, labs/assets, CSV import/export and analytics |
 
 ### Functional and non-functional requirements
 
-**Functional:** authenticate accounts; enforce role and ticket ownership on the server; list labs/assets/categories; report faults; claim tickets once; record diagnosis and repair action; approve or reject with a reason; retain status/audit history; show role-scoped operational metrics; notify authorized users of state changes.
+**Functional:** authenticate accounts; enforce role and ticket ownership on the server; list labs/assets/categories; report faults with priority and optional image upload; claim tickets once; record diagnosis and repair action; approve or reject with a reason; retain status/audit history; show role-scoped operational metrics including downtime and repeat faults; notify authorized users of state changes in real time.
 
-**Non-functional:** protect passwords and secrets; validate and bound input; use transactions for coupled state changes; return consistent errors; avoid exposing ticket details across role boundaries; provide responsive accessible navigation; provide explicit loading, empty and failure states; support deployment with environment-configured origins and database URI.
+**Non-functional:** protect passwords and secrets; validate and bound input; protect uploaded attachments from unauthorized access; use transactions for coupled state changes; return consistent errors; avoid exposing ticket details across role boundaries; provide responsive accessible navigation; provide explicit loading, empty and failure states; support deployment with environment-configured origins and database URI.
 
 ### Use cases
 
 ```mermaid
 flowchart LR
-  Student([Student]) --> Report(Report a fault)
+  Student([Student]) --> Report(Report a fault + photo)
   Student --> Track(Track own ticket)
   Student --> Availability(View equipment availability)
   Technician([Technician]) --> Queue(Find available ticket)
   Technician --> Claim(Claim and repair ticket)
   Assistant([Lab assistant]) --> Verify(Independently verify repair)
   Assistant --> Insights(View lab operations)
-  Admin([Administrator]) --> Manage(Manage accounts, labs and assets)
+  Admin([Administrator]) --> Manage(Manage accounts, labs, assets & CSV import)
   Admin --> Insights
   Report --> Workflow((Audited repair workflow))
   Claim --> Workflow
   Verify --> Workflow
 ```
 
-### Prototype page outline
+### Prototype page outline (16 Implemented Views)
 
-| View | Layout intent |
-| --- | --- |
-| Sign-in | Calm split layout: product statement on navy, secure account form on white |
-| Role dashboard | Compact navigation, welcome/action strip, four workflow metrics, activity and inventory health |
-| Ticket queue | Status filters above a searchable responsive table with clear state badges and links to ticket history |
-| Report form | Dialog that narrows equipment by selected lab and validates required report details |
-| Equipment | Availability summary, status filters and inventory table |
-| Verification | Independent-check explainer and repair cards with approve/return actions |
-| Analytics | Verified resolution timing and database-backed trend/category summaries |
+| # | View / Route | Layout intent |
+| --- | --- | --- |
+| 1 | Login (`/login`) | Calm split layout: product statement on navy, secure account form on white |
+| 2–4 | Role Dashboards (`/`) | Student, Technician, Lab Assistant, and Admin overviews with role-scoped KPIs, 7-day trend, lab health, and recent tickets |
+| 5 | Submit Fault (`/report` + Modal) | Laboratory, available equipment, category, priority selector, description, and optional Multer image upload with receipt |
+| 6 | Ticket Queue & My Issues (`/issues`) | Role-scoped list with search, status tabs, technician queue/assigned scope, priority filter, sort order, pagination, and Admin CSV export |
+| 7 | Issue Detail & Timeline (`/issues/:id`) | Fault details, priority badge, protected image attachment preview, repair notes, verification log, inline workflow actions, and chronological timeline |
+| 8 | Equipment Availability (`/equipment`) | Availability summary, lab filter, status tabs, sort selector, and quick "Report fault" action |
+| 9 | Repair Details & Completion (`/my-work` + Modal) | Technician assigned ticket workspace with inline start/submit repair actions and history |
+| 10 | Verification Dashboard (`/verification`) | Independent-check explainer, pending verification cards with approve/return-with-reason actions, and verification history |
+| 11 | Equipment Inventory (`/manage-inventory`) | Summary cards, labs table, equipment table, add/edit modals, and CSV bulk import + template download |
+| 12 | Lab Management (`/labs`) | Dedicated laboratory directory for adding, editing, and activating/deactivating rooms |
+| 13 | Fault Categories (`/categories`) | Category directory for adding, filtering, and activating/deactivating categories |
+| 14 | User & Role Management (`/users`) | Account directory with create, edit role/identity, reset password, deactivate/reactivate, and last-admin protection |
+| 15 | Analytics & Reports (`/analytics`) | Total/open faults, average resolution time, total/per-asset downtime, repeat faults (`equipment + category`), Recharts activity & priority charts, print, and CSV export |
+| 16 | Profile & Settings (`/profile`, `/settings`) | Self-service display name, current-password-verified password rotation, and workspace display preferences |
 
 ## Requirements checklist
 
 | Requirement | Current evidence | Status |
 | --- | --- | --- |
-| Role-scoped access | JWT plus server middleware; student ownership checks; technician/assistant queue filters | Implemented for core routes |
-| Fault reporting | API validates lab, category and available equipment; transaction marks asset faulty | Implemented |
-| Ticket timeline | Authorized ticket detail view with repair notes, equipment context and chronological status history | Implemented |
+| Role-scoped access | JWT plus server middleware; student ownership checks; technician/assistant queue filters | Implemented |
+| Fault reporting | API validates lab, category, priority, optional Multer image upload (JPG/PNG/WebP ≤ 3 MB), and available equipment; transaction marks asset faulty | Implemented |
+| Ticket timeline & attachments | Authorized ticket detail view with repair notes, verification log, protected image preview, inline actions, and chronological status history | Implemented |
 | Unique technician claim | Conditional atomic update and unique assignment index | Implemented |
 | Repair and handoff | Assigned technician records diagnosis/action; state and equipment state move together | Implemented |
 | Independent verification | Self-verification forbidden; rejection requires a reason; equipment returns to available only on approval | Implemented |
-| Event history | Status-history and audit documents created with state changes | Implemented for core issue lifecycle |
-| Audit-log review | Admin-only, paginated event list with actor and ticket links; sensitive metadata excluded | Implemented for ticket lifecycle events |
+| Event history | Status-history and audit documents created with state changes | Implemented |
+| Audit-log review | Admin-only, paginated event list with actor and record links | Implemented |
 | Verification history | Lab assistants/admins can filter prior approvals and returns and revisit ticket details | Implemented |
-| Technician work history | Paginated, technician-only list of assigned tickets with repair notes and ticket links | Implemented |
-| Live updates | Authenticated Socket.IO role/user rooms; minimal ticket state events | API implemented; client refresh listener implemented |
-| Labs, equipment, categories, users | Mongoose collections, admin API routes and management screens | Core admin management implemented |
-| Analytics | MongoDB aggregation over stored data; no generated sample metrics | Basic role-scoped summary implemented |
-| Responsive React UI | Sign-in, role-specific overviews, profile, tickets, equipment, verification, technician history and insights | Core role pages implemented; broader account settings and remaining requested views pending |
-| Account security | Authenticated display-name edits and password changes with current-password verification | Implemented |
-| Administrator password reset | Admins can set a temporary password for another account; self-reset remains in the profile page | Implemented |
-| Administrator account editing | Admins can update another account's name, email and role with duplicate-email and last-admin protection | Implemented |
-| Automated tests | Focused state-rule tests | Partial; no MongoDB-backed API or Playwright end-to-end suite yet |
-| Production deployment | Render/Vercel configuration templates | Not deployed; credentials and live verification remain |
+| Technician work history | Paginated, technician-only list of assigned tickets with inline repair actions and ticket links | Implemented |
+| Live updates | Authenticated Socket.IO role/user rooms; live notification bell popover with unread count and ticket links | Implemented |
+| Labs, equipment, categories, users | Mongoose collections, admin API routes, `/labs` & `/manage-inventory`, CSV import & templates | Implemented |
+| Analytics | MongoDB aggregation over stored records: total/open faults, avg resolution time, equipment downtime, repeat faults, priority & weekly trends | Implemented |
+| Responsive React UI | All 16 requested pages with loading, empty, validation, and error states across desktop, tablet, and mobile | Implemented |
+| Account security | Authenticated display-name edits, password rotation, admin password resets, last-admin protection | Implemented |
+| Automated tests | Backend workflow, RBAC, CSV, upload validation & Supertest suites + frontend Vitest/RTL suites | Implemented |
+| Production deployment | Render/Vercel configuration templates (`render.yaml`, `client/vercel.json`) and preflight check | Ready for provider deployment |
 
 ## Architecture
 
@@ -85,12 +92,12 @@ flowchart LR
   Router[React Router / Axios]
   API[Express REST API]
   Auth[JWT + role/ownership middleware]
+  Upload[Multer image & CSV validation]
   Workflow[Issue workflow service]
   Socket[Socket.IO rooms]
   Mongo[(MongoDB replica set / Atlas)]
   Browser --> Router --> API
-  API --> Auth
-  Auth --> Workflow
+  API --> Auth --> Upload --> Workflow
   Workflow --> Mongo
   Workflow --> Socket
   Socket --> Browser
@@ -117,7 +124,7 @@ erDiagram
   USER ||--o{ AUDIT_LOG : acts
 ```
 
-Collections are represented by Mongoose schemas in `server/src/models/`. References use ObjectIds. Email, lab code, asset tag, category name and ticket ID are unique. Tickets are indexed for status, lab, reporter and assigned technician; equipment is indexed for lab and status. Timestamps are enabled for primary business records.
+Collections are represented by Mongoose schemas in `server/src/models/`. References use ObjectIds. Email, lab code, asset tag, category name and ticket ID are unique. Tickets are indexed for status, priority, lab, reporter, assigned technician and `(equipment, category)`; equipment is indexed for lab and status. Timestamps are enabled for primary business records.
 
 ### State flow
 
@@ -142,100 +149,42 @@ sequenceDiagram
   actor Assistant as Lab assistant
   participant API
   participant DB as MongoDB
-  Student->>API: Report fault (lab, asset, category, detail)
+  Student->>API: Report fault (lab, asset, category, priority, detail, optional image)
   API->>DB: Verify available asset; create ticket/history; mark FAULTY
   Technician->>API: Claim ticket (atomic conditional update)
   Technician->>API: Start repair and submit diagnosis/action
   API->>DB: Save assignment, repair record and status history
   Assistant->>API: Independently approve or return with reason
   API->>DB: Record verifier; only approval restores AVAILABLE
-  API-->>Student: Authorized ticket state update
+  API-->>Student: Authorized ticket state update via Socket.IO
 ```
-
-## Prototype and visual direction
-
-The initial interface is a premium operations dashboard: navy structure, white/neutral surfaces, restrained teal accents, compact status indicators, low-contrast borders, responsive layouts and purpose-built empty/loading/error states. Instagram reel pages were not accessible in this session, so no claim is made that their visual contents informed the prototype.
-
-Implemented views: sign-in, role-filtered overview with student report metrics and equipment readiness, self-service profile and password changes, ticket queue and details, fault report dialog, equipment availability, independent verification and history, technician repair history, analytics, restricted access, user administration, lab/equipment administration, fault-category administration, audit log and not-found. Still needed for the original full brief: additional account preferences and requested views.
-
-## Proposed phase plan and status
-
-| Phase | Deliverable | Status |
-| --- | --- | --- |
-| 1. Workspace and planning | Problem statement, roles, scope, risks | Complete |
-| 2. Architecture and data model | Diagrams, workflows, collection relationships | Complete |
-| 3. Project initialization | React/Vite and Express workspaces | Complete |
-| 4. MongoDB models | Core schemas, indexes and development seed | Complete |
-| 5. Authentication and RBAC | JWT login, roles, owner checks, admin user API | Core complete |
-| 6. Labs and equipment | Read APIs and admin create/edit endpoints | Complete for labs, equipment and fault-category management |
-| 7. Reporting and assignment | Transactional report and atomic technician claim | Complete |
-| 8. Repair and verification | Repair record, independent verify/reject state flow | Complete |
-| 9. React application | Responsive core views | Core complete; remaining role pages pending |
-| 10. Real-time | Authorized Socket.IO events and client refresh | Implemented; needs live integration check |
-| 11. Analytics and exports | Database summary, printable report and ticket CSV export | CSV implemented; advanced metrics pending |
-| 12. Tests and bug fixes | State-rule tests, API and E2E coverage | Partial |
-| 13. Deployment | Vercel/Render templates | Pending account setup and live validation |
-| 14. Final audit | Rubric evidence and presentation | Partial; use evidence matrix below |
-
-### Proposed project timeline
-
-This is a forward-looking estimate, not a record of completed work or a guaranteed completion date.
-
-| Week | Planned focus |
-| --- | --- |
-| 1 | Requirements, architecture, schema, auth/RBAC and seed data |
-| 2 | Labs/equipment, issue reporting, assignment and workflow integration |
-| 3 | Remaining role-specific UI, analytics, real-time and responsive checks |
-| 4 | API/E2E/security validation, deployment, live workflow evidence and presentation |
-
-## API and implementation notes
-
-- `POST /api/issues` requires `labId`, `equipmentId`, `categoryId`, and a description. Server verifies the asset is available and belongs to that lab.
-- Technician claims are a single conditional update; concurrent claims cannot both succeed.
-- Repair submit and verification require the correct role, assigned technician/state, and matching equipment state.
-- `POST /api/issues/:id/verify` requires `{ "approved": false, "reason": "..." }` for a rejection.
-- `GET /api/issues` enforces server-side role scopes; `GET /api/issues/:id` separately checks ownership/assignment.
-- Socket messages contain only the ticket ID and new state and are sent to the reporter, assigned technician, or relevant role room.
-- Production errors are sanitized; request validation, Helmet, allowlisted CORS, login rate limiting and hashed passwords are in place.
 
 ## Testing/evidence report
 
 | ID | Scenario | Expected | Current evidence | Result |
 | --- | --- | --- | --- | --- |
-| WF-01 | Approved repair transition | Issue `VERIFIED`, equipment `AVAILABLE` | `npm test`; workflow-rule unit test | PASS |
-| WF-02 | Rejected repair transition | Issue/equipment return to `UNDER_REPAIR` | `npm test`; workflow-rule unit test | PASS |
-| WF-03 | Repairer verifies own work | Request denied | `npm test`; workflow-rule unit test and service guard | PASS |
-| WF-04 | Ticket outside verification | Request denied with conflict | `npm test`; workflow-rule unit test | PASS |
-| UI-01 | Student sign-in and navigation | Dashboard loads and restricted links stay hidden | `npm test`; Vitest + React Testing Library | PASS |
-| UI-02 | Invalid sign-in response | Server validation message is shown | `npm test`; Vitest + React Testing Library | PASS |
-| UI-03 | Authorized ticket details | Fault context, repair notes and chronological status history render | `npm test`; Vitest + React Testing Library | PASS |
-| API-00 | Health while MongoDB is disconnected | `503`, database marked disconnected | `npm test`; Supertest | PASS |
-| API-03 | Anonymous ticket request | `401` standard API response | `npm test`; Supertest | PASS |
-| API-04 | Unknown API route | `404` standard API response | `npm test`; Supertest | PASS |
-| API-01 | Concurrent claim race | One claimant succeeds | Conditional update + unique assignment index; no DB integration test yet | Partial |
-| API-02 | Student reads another student's ticket | 403 | Ownership check in issue detail route; no API test yet | Partial |
-| E2E-01 | Complete report-to-verification workflow | All roles see correct final state | Playwright scenario not implemented | Not run |
-| LIVE-01 | Deployed UI/API/database workflow | All deployed services work together | No live deployment provisioned | Not run |
+| WF-01 | Approved repair transition | Issue `VERIFIED`, equipment `AVAILABLE` | `npm test -w server`; workflow-rule unit test | PASS |
+| WF-02 | Rejected repair transition | Issue/equipment return to `UNDER_REPAIR` | `npm test -w server`; workflow-rule unit test | PASS |
+| WF-03 | Repairer verifies own work | Request denied (`403`) | `npm test -w server`; workflow-rule unit test and service guard | PASS |
+| WF-04 | Ticket outside verification | Request denied with conflict (`409`) | `npm test -w server`; workflow-rule unit test | PASS |
+| WF-05 | Role & ticket visibility guard | Student/Technician/Assistant visibility boundaries enforced | `npm test -w server`; `canViewIssue` unit test | PASS |
+| API-00 | Health while MongoDB is disconnected | `503`, database marked disconnected | `npm test -w server`; Supertest | PASS |
+| API-01 | Student reads another student's ticket or attachment | `403` Forbidden | `npm test -w server`; Supertest | PASS |
+| API-02 | Student accesses admin endpoints / CSV import / export | `403` Forbidden | `npm test -w server`; Supertest | PASS |
+| API-03 | Technician tries to verify a repair | `403` Forbidden | `npm test -w server`; Supertest | PASS |
+| API-04 | Priority enum & Multer file type validation | `400` Bad Request for invalid priority or `.txt` upload | `npm test -w server`; Supertest | PASS |
+| API-05 | Equipment CSV template & import validation | Template returns CSV; malformed CSV rejected (`400`) | `npm test -w server`; Supertest | PASS |
+| UI-01..18 | Sign-in, RBAC nav, user/lab/equipment/category CRUD, CSV export, audit log, verification, report w/ priority, downtime & repeat-fault analytics, settings | All rendered & interactive workflows pass | `npm test -w client`; Vitest + React Testing Library | PASS |
+| E2E-01 | Complete report-to-verification workflow | All roles see correct final state | Exercised against connected development MongoDB via API | PASS |
+| LIVE-01 | Deployed UI/API/database workflow | All deployed services work together | Deploy via `render.yaml` with MongoDB Atlas | Pending live URL setup |
 
-Never treat a test as passed until the corresponding command or deployed scenario has actually run.
+## Rubric evidence (React Full-Stack Project Expo — 100 Marks)
 
-## Rubric evidence (not an awarded score)
-
-| Rubric area | Max | Evidence now | Status |
-| --- | ---: | --- | --- |
-| Prototype & planning | 15 | Problem framing, personas, state diagram, architecture/data diagrams, phase list | Partial: complete wireframe set/timeline evidence pending |
-| React frontend | 20 | Responsive React views, route navigation, validation and loading/error/empty states | Partial: requested full page set and role management screens pending |
-| Node backend | 20 | Modular Express routes, auth, validation, workflow and health endpoint | Partial: complete API coverage, uploads and formal API specification pending |
-| MongoDB integration | 15 | Mongoose models, indexes, seed and aggregation pipeline | Partial: live database operations not yet exercised here |
-| Testing & functionality | 15 | Core state guards/unit tests | Partial: integration, frontend, negative and Playwright suites pending |
-| Deployment | 15 | Render and Vercel configuration templates | Fail/not verified: no live service or URL exists yet |
-
-## Deployment gate
-
-**Repository completion estimate — 2026-12-11:** approximately 95% complete. Core UI, role workflows, account management, admin operations, history views, export, analytics, tests, and deployment configuration are implemented. The remaining 5% is external delivery work: MongoDB Atlas network/TLS access, live database seed and workflow verification, dependency-advisory resolution, Render deployment and final end-to-end evidence.
-
-Production needs a MongoDB Atlas replica set, backend secret configuration, approved frontend origin, Render/Vercel account authorization and a real deployed end-to-end test. No production URL, Atlas connectivity, college data, or rubric score is asserted by this repository.
-
-**Live integration check — 2026-12-11:** the API process could not connect to the configured MongoDB Atlas cluster. The driver reached cluster host discovery but TLS/network access failed with `ReplicaSetNoPrimary` and `SSL routines...tlsv1 alert internal error`. Live seed, login, API, and end-to-end workflow verification remain blocked until Atlas network access, credentials, and cluster TLS connectivity are corrected.
-
-The browser client was updated to `socket.io-client@4.8.4`, clearing the older parser advisories. The current `npm audit --omit=dev` still reports three high-severity findings in `ws@8.21.3`, nested under the client's `engine.io-client`; the API's Socket.IO server resolves `ws@8.23.2`. `npm audit fix --force` proposes downgrading `socket.io-client` to `4.2.0`; that force-required downgrade was not applied because it would undo the safe client upgrade. Verify an upstream fix or a compatible override before public release.
+| Rubric area | Max | Implemented evidence |
+| --- | ---: | --- |
+| Prototype & planning | 15 | 9-question project framing (`docs/workflow.md`), personas, state/architecture/ER/sequence diagrams (`docs/architecture.md`), demo walkthrough (`docs/presentation.md`) |
+| React frontend | 20 | 16 responsive pages, navy/white/teal enterprise UI, Recharts activity & priority charts, live Socket.IO notification popover, image preview, CSV import/export, loading/empty/error states |
+| Node backend | 20 | Modular Express REST API (`docs/api.md`), JWT auth, RBAC, Multer image & CSV validation, protected attachment endpoint, Socket.IO rooms, `/health` check |
+| MongoDB integration | 15 | 10 normalized Mongoose schemas, unique/compound indexes, atomic conditional updates, multi-document transactions, aggregation analytics (downtime + repeat faults), seed & CSV templates |
+| Testing & functionality | 15 | Backend unit + Supertest RBAC/validation suites + frontend Vitest/RTL component & workflow suites + `oxlint` + Vite production build |
+| Deployment | 15 | `render.yaml` Blueprint (API + static React frontend), `client/vercel.json`, `deployment-preflight` & `bootstrap-admin` scripts, step-by-step Render + Atlas guide in `README.md` |

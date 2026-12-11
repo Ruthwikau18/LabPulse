@@ -6,7 +6,7 @@ import App from './App.jsx'
 import api from './services/api.js'
 
 vi.mock('./services/api.js', () => ({
-  default: { get: vi.fn(), post: vi.fn(), patch: vi.fn() },
+  default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
   getErrorMessage: (error) => error.response?.data?.message || error.message,
 }))
 
@@ -33,6 +33,7 @@ describe('LabPulse sign-in', () => {
     api.get.mockReset()
     api.post.mockReset()
     api.patch.mockReset()
+    api.delete.mockReset()
     api.get.mockImplementation((path) => Promise.resolve({
       data: { data: path.includes('analytics') ? { weeklyTrend: [], labHealth: [] } : { items: [], total: 0 } },
     }))
@@ -50,6 +51,11 @@ describe('LabPulse sign-in', () => {
       data: { data: { token: 'test-token', user: { id: 'student-1', name: 'Jordan Lee', email: 'jordan@example.edu', role: 'STUDENT' } } },
     })
     renderApp()
+
+    const nav = screen.getByRole('navigation', { name: 'Public navigation' })
+    expect(within(nav).getByRole('link', { name: 'About' })).toHaveAttribute('href', '/about')
+    expect(within(nav).getByRole('link', { name: 'Contact Us' })).toHaveAttribute('href', '/contact')
+    await user.click(within(nav).getByRole('link', { name: 'Login' }))
 
     await user.type(screen.getByLabelText('Campus email'), 'jordan@example.edu')
     await user.type(screen.getByLabelText('Password'), 'a-secure-password')
@@ -69,7 +75,7 @@ describe('LabPulse sign-in', () => {
   it('shows the server error when credentials are rejected', async () => {
     const user = userEvent.setup()
     api.post.mockRejectedValue({ response: { data: { message: 'Email or password is incorrect.' } } })
-    renderApp()
+    renderApp(['/login'])
 
     await user.type(screen.getByLabelText('Campus email'), 'invalid@example.edu')
     await user.type(screen.getByLabelText('Password'), 'incorrect-password')
@@ -79,6 +85,7 @@ describe('LabPulse sign-in', () => {
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/auth/login', {
       email: 'invalid@example.edu',
       password: 'incorrect-password',
+      portal: 'user',
     }))
   })
 })
@@ -90,6 +97,7 @@ describe('LabPulse account management', () => {
     api.get.mockReset()
     api.post.mockReset()
     api.patch.mockReset()
+    api.delete.mockReset()
     values.set('labpulse-token', 'admin-token')
     values.set('labpulse-user', JSON.stringify({
       id: 'admin-1',
@@ -185,6 +193,7 @@ describe('LabPulse inventory management', () => {
     api.get.mockReset()
     api.post.mockReset()
     api.patch.mockReset()
+    api.delete.mockReset()
     values.set('labpulse-token', 'admin-token')
     values.set('labpulse-user', JSON.stringify({
       id: 'admin-1',
@@ -250,6 +259,7 @@ describe('LabPulse fault category management', () => {
     api.get.mockReset()
     api.post.mockReset()
     api.patch.mockReset()
+    api.delete.mockReset()
     values.set('labpulse-token', 'admin-token')
     values.set('labpulse-user', JSON.stringify({
       id: 'admin-1',
@@ -289,6 +299,7 @@ describe('LabPulse ticket CSV export', () => {
     api.get.mockReset()
     api.post.mockReset()
     api.patch.mockReset()
+    api.delete.mockReset()
     values.set('labpulse-token', 'admin-token')
     values.set('labpulse-user', JSON.stringify({
       id: 'admin-1',
@@ -357,6 +368,7 @@ describe('LabPulse ticket details', () => {
     api.get.mockReset()
     api.post.mockReset()
     api.patch.mockReset()
+    api.delete.mockReset()
     values.set('labpulse-token', 'student-token')
     values.set('labpulse-user', JSON.stringify({
       id: 'student-1',
@@ -393,6 +405,7 @@ describe('LabPulse audit log', () => {
     api.get.mockReset()
     api.post.mockReset()
     api.patch.mockReset()
+    api.delete.mockReset()
     values.set('labpulse-token', 'admin-token')
     values.set('labpulse-user', JSON.stringify({
       id: 'admin-1',
@@ -441,6 +454,7 @@ describe('LabPulse verification history', () => {
     api.get.mockReset()
     api.post.mockReset()
     api.patch.mockReset()
+    api.delete.mockReset()
     values.set('labpulse-token', 'assistant-token')
     values.set('labpulse-user', JSON.stringify({
       id: 'assistant-1',
@@ -490,6 +504,7 @@ describe('LabPulse technician repair history', () => {
     api.get.mockReset()
     api.post.mockReset()
     api.patch.mockReset()
+    api.delete.mockReset()
     values.set('labpulse-token', 'technician-token')
     values.set('labpulse-user', JSON.stringify({
       id: 'technician-1',
@@ -543,6 +558,7 @@ describe('LabPulse profile settings', () => {
     api.get.mockReset()
     api.post.mockReset()
     api.patch.mockReset()
+    api.delete.mockReset()
     values.set('labpulse-token', 'admin-token')
     values.set('labpulse-user', JSON.stringify(currentProfile))
     api.get.mockResolvedValue({ data: { data: currentProfile } })
@@ -582,4 +598,275 @@ describe('LabPulse profile settings', () => {
       confirmPassword: 'NewPassword456!',
     }))
   })
+})
+
+describe('LabPulse fault reporting page and priority workflow', () => {
+  beforeEach(() => {
+    values.clear()
+    vi.stubGlobal('localStorage', storage)
+    api.get.mockReset()
+    api.post.mockReset()
+    api.patch.mockReset()
+    api.delete.mockReset()
+    values.set('labpulse-token', 'student-token')
+    values.set('labpulse-user', JSON.stringify({
+      id: 'student-1',
+      name: 'Jordan Lee',
+      email: 'jordan@example.edu',
+      role: 'STUDENT',
+    }))
+    api.get.mockImplementation((path) => {
+      if (path === '/api/labs') {
+        return Promise.resolve({ data: { data: { items: [{ _id: 'lab-1', name: 'Computer Lab 1', code: 'CL-01' }] } } })
+      }
+      if (path === '/api/equipment') {
+        return Promise.resolve({
+          data: { data: { items: [{ _id: 'eq-1', name: 'Workstation 4', assetTag: 'CL-01-PC-04', lab: { _id: 'lab-1', name: 'Computer Lab 1' }, status: 'AVAILABLE' }] } },
+        })
+      }
+      if (path === '/api/fault-categories') {
+        return Promise.resolve({ data: { data: { items: [{ _id: 'cat-1', name: 'Display' }] } } })
+      }
+      return Promise.resolve({ data: { data: { items: [], total: 0 } } })
+    })
+  })
+
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+  it('submits a fault report with priority and renders the server receipt', async () => {
+    const user = userEvent.setup()
+    api.post.mockResolvedValue({
+      data: {
+        data: {
+          id: 'issue-99',
+          ticketId: 'LP-20261211-XYZ999',
+          status: 'REPORTED',
+          priority: 'HIGH',
+          createdAt: '2026-12-11T10:00:00.000Z',
+        },
+      },
+    })
+    renderApp(['/report'])
+
+    expect(await screen.findByRole('heading', { name: 'Report equipment fault' })).toBeInTheDocument()
+    await user.selectOptions(await screen.findByLabelText('Laboratory'), 'lab-1')
+    await user.selectOptions(screen.getByLabelText('Equipment'), 'eq-1')
+    await user.selectOptions(screen.getByLabelText('Fault category'), 'cat-1')
+    await user.selectOptions(screen.getByLabelText('Priority'), 'HIGH')
+    await user.type(screen.getByLabelText('What’s happening?'), 'The workstation monitor has no HDMI signal.')
+    await user.click(screen.getByRole('button', { name: 'Submit report' }))
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/issues', {
+      labId: 'lab-1',
+      equipmentId: 'eq-1',
+      categoryId: 'cat-1',
+      priority: 'HIGH',
+      description: 'The workstation monitor has no HDMI signal.',
+    }))
+    const matches = await screen.findAllByText(/LP-20261211-XYZ999/)
+    expect(matches.length).toBeGreaterThanOrEqual(1)
+    expect(screen.getByRole('link', { name: /Open ticket timeline/ })).toHaveAttribute('href', '/issues/issue-99')
+  })
+})
+
+describe('LabPulse analytics downtime and repeat faults', () => {
+  beforeEach(() => {
+    values.clear()
+    vi.stubGlobal('localStorage', storage)
+    api.get.mockReset()
+    values.set('labpulse-token', 'admin-token')
+    values.set('labpulse-user', JSON.stringify({
+      id: 'admin-1',
+      name: 'Campus Administrator',
+      email: 'admin@example.edu',
+      role: 'ADMIN',
+    }))
+    api.get.mockImplementation((path) => {
+      if (path === '/api/analytics/summary') {
+        return Promise.resolve({
+          data: {
+            data: {
+              totalFaults: 12,
+              openFaults: 2,
+              underRepair: 1,
+              pendingVerification: 1,
+              avgResolutionHours: 4.5,
+              totalDowntimeHours: 18.5,
+              weeklyTrend: [{ day: 'Mon', reported: 2, resolved: 1 }],
+              categoryDistribution: [{ name: 'Display', count: 5, percentage: 42 }],
+              priorityDistribution: [{ priority: 'HIGH', count: 3 }],
+              repeatFaults: [{
+                equipmentId: 'eq-1',
+                equipmentName: 'Workstation 3',
+                assetTag: 'CL-01-PC-03',
+                labName: 'Computer Lab 1',
+                categoryName: 'Display',
+                count: 3,
+                lastReportedAt: '2026-12-10T10:00:00.000Z',
+              }],
+              topDowntimeEquipment: [{
+                equipmentId: 'eq-1',
+                equipmentName: 'Workstation 3',
+                assetTag: 'CL-01-PC-03',
+                labName: 'Computer Lab 1',
+                incidents: 3,
+                downtimeHours: 11.2,
+              }],
+            },
+          },
+        })
+      }
+      return Promise.resolve({ data: { data: { items: [], total: 0 } } })
+    })
+  })
+
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+  it('displays computed downtime, repeat faults, and priority analytics', async () => {
+    renderApp(['/analytics'])
+
+    expect(await screen.findByRole('heading', { name: 'Insights & reports' })).toBeInTheDocument()
+    expect(await screen.findByText('4.5h')).toBeInTheDocument()
+    expect(screen.getByText('18.5h')).toBeInTheDocument()
+    expect(screen.getAllByText('Workstation 3').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText('11.2h')).toBeInTheDocument()
+  })
+})
+
+describe('LabPulse settings page', () => {
+  beforeEach(() => {
+    values.clear()
+    vi.stubGlobal('localStorage', storage)
+    values.set('labpulse-token', 'student-token')
+    values.set('labpulse-user', JSON.stringify({
+      id: 'student-1',
+      name: 'Jordan Lee',
+      email: 'jordan@example.edu',
+      role: 'STUDENT',
+    }))
+  })
+
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+  it('saves workspace display preferences locally', async () => {
+    const user = userEvent.setup()
+    renderApp(['/settings'])
+
+    expect(await screen.findByRole('heading', { name: 'Settings' })).toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Default tickets per page'), '50')
+    await user.click(screen.getByRole('button', { name: 'Save preferences' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Workspace settings saved.')
+    expect(JSON.parse(localStorage.getItem('labpulse-prefs'))).toMatchObject({ pageSize: 50, liveToasts: true })
+  }, 15000)
+})
+
+describe('LabPulse public pages, registration, admin login, and site management', () => {
+  beforeEach(() => {
+    values.clear()
+    vi.stubGlobal('localStorage', storage)
+    api.get.mockReset()
+    api.post.mockReset()
+    api.patch.mockReset()
+    api.delete.mockReset()
+    api.get.mockImplementation((path) => {
+      if (path === '/api/site') {
+        return Promise.resolve({
+          data: {
+            data: {
+              content: {
+                brandTagline: 'Smart Campus Lab Fault & Repair Tracking',
+                heroTitle: 'Every lab fault tracked from report to verified fix.',
+                heroSubtitle: 'Server-stamped tickets and independent verification.',
+                aboutHeading: 'Built for accountable campus laboratories',
+                aboutBody: 'Transparent campus lab operations.',
+                contactEmail: 'support@labpulse.local',
+                contactPhone: '+91 80 4000 2026',
+                contactAddress: 'Block B, Engineering Campus',
+                supportHours: 'Mon – Sat, 8:30 AM – 5:30 PM',
+              },
+              stats: { activeLabs: 3, totalEquipment: 40, availableEquipment: 36 },
+            },
+          },
+        })
+      }
+      if (path === '/api/contact') return Promise.resolve({ data: { data: { items: [] } } })
+      if (path.includes('analytics')) return Promise.resolve({ data: { data: { weeklyTrend: [], labHealth: [] } } })
+      return Promise.resolve({ data: { data: { items: [], total: 0 } } })
+    })
+  })
+
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+  it('submits a contact inquiry from the Contact Us page', async () => {
+    const user = userEvent.setup()
+    api.post.mockResolvedValue({ data: { data: { id: 'msg-1', status: 'NEW' } } })
+    renderApp(['/contact'])
+
+    expect(await screen.findByRole('heading', { name: 'Get in touch with campus lab support' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Your name'), 'Sam Rivera')
+    await user.type(screen.getByLabelText('Email address'), 'sam@campus.edu')
+    await user.type(screen.getByLabelText('Subject'), 'Lab access question')
+    await user.type(screen.getByLabelText('Message'), 'Can we add a new electronics lab workstation?')
+    await user.click(screen.getByRole('button', { name: 'Send message' }))
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/contact', {
+      name: 'Sam Rivera',
+      email: 'sam@campus.edu',
+      subject: 'Lab access question',
+      message: 'Can we add a new electronics lab workstation?',
+    }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Your message has been sent to the campus administrator.')
+  })
+
+  it('registers a new user account through the Register tab without auto-logging in', async () => {
+    const user = userEvent.setup()
+    api.post.mockResolvedValue({
+      data: { data: { registered: true, user: { id: 'stu-2', name: 'Maya Lin', email: 'maya@campus.edu', role: 'STUDENT' } } },
+    })
+    renderApp(['/register'])
+
+    await user.type(screen.getByLabelText('Full name'), 'Maya Lin')
+    await user.type(screen.getByLabelText('Campus email'), 'maya@campus.edu')
+    await user.type(screen.getByLabelText('Password'), 'CampusPass123!')
+    await user.type(screen.getByLabelText('Confirm password'), 'CampusPass123!')
+    await user.click(screen.getByRole('button', { name: 'Create user account' }))
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/auth/register', {
+      name: 'Maya Lin',
+      email: 'maya@campus.edu',
+      password: 'CampusPass123!',
+      confirmPassword: 'CampusPass123!',
+    }))
+    expect(localStorage.getItem('labpulse-token')).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'User Sign In' })).toBeInTheDocument()
+    expect(await screen.findByRole('status')).toHaveTextContent('Registration successful! Please sign in with your new account.')
+    expect(screen.getByLabelText('Campus email')).toHaveValue('maya@campus.edu')
+  })
+
+  it('signs in through the separate Admin Login portal and lets admin update site content', async () => {
+    const user = userEvent.setup()
+    api.post.mockResolvedValue({
+      data: { data: { token: 'admin-token', user: { id: 'admin-1', name: 'Campus Admin', email: 'admin@campus.edu', role: 'ADMIN' } } },
+    })
+    api.patch.mockResolvedValue({ data: { data: {} } })
+    renderApp(['/admin-login'])
+
+    expect(await screen.findByRole('heading', { name: 'Administrator Sign In' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Campus email'), 'admin@campus.edu')
+    await user.type(screen.getByLabelText('Password'), 'AdminPass1234!')
+    await user.click(screen.getByRole('button', { name: 'Sign in as Admin' }))
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/api/auth/login', {
+      email: 'admin@campus.edu',
+      password: 'AdminPass1234!',
+      portal: 'admin',
+    }))
+    await user.click(await screen.findByRole('link', { name: 'Website & inquiries' }))
+    expect(await screen.findByRole('heading', { name: 'Website & inquiries' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save website changes' }))
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/api/site', expect.objectContaining({
+      contactEmail: 'support@labpulse.local',
+    })))
+  }, 15000)
 })
