@@ -3,7 +3,7 @@ services:
     name: labpulse-api
     runtime: node
     rootDir: server
-    buildCommand: rm -rf node_modules && npm install --omit=dev
+    buildCommand: npm install --omit=dev
     startCommand: npm start
     healthCheckPath: /health
     envVars:
@@ -20,7 +20,7 @@ services:
   - type: web
     name: labpulse-frontend
     runtime: static
-    buildCommand: rm -rf node_modules client/node_modules && npm install --include=dev && npm run build --workspace=client
+    buildCommand: npm install --include=dev && npm run build --workspace=client
     staticPublishPath: client/dist
     routes:
       - type: rewrite

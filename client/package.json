@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "prebuild": "node ../scripts/ensure-linux-bindings.mjs",
     "build": "vite build",
     "lint": "oxlint",
     "test": "vitest run",
