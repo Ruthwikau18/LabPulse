@@ -14,7 +14,10 @@ import userRoutes from './routes/users.js'
 import { AppError } from './utils/http.js'
 
 const app = express()
-const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map((origin) => origin.trim())
+const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean)
 
 app.disable('x-powered-by')
 app.use(helmet())

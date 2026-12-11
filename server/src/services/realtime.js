@@ -4,7 +4,10 @@ import User from '../models/User.js'
 let io
 
 export function attachRealtime(server, jwt) {
-  const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173').split(',').map((origin) => origin.trim())
+  const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173')
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean)
   io = new Server(server, {
     cors: { origin: allowedOrigins, credentials: true },
   })

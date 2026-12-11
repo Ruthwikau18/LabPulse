@@ -105,7 +105,7 @@ function AppShell({ user, onSignOut, onProfileUpdated }) {
   const title = location.pathname.startsWith('/issues/') ? 'Ticket details' : titleByPath[location.pathname] || 'LabPulse'
 
   useEffect(() => {
-    const socket = io(import.meta.env.VITE_API_URL || 'http://localhost:5000', {
+    const socket = io((import.meta.env.VITE_API_URL || 'http://localhost:5000').replace(/\/+$/, ''), {
       auth: { token: localStorage.getItem('labpulse-token') },
       reconnection: true,
       reconnectionAttempts: 5,
