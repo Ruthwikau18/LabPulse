@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { io } from 'socket.io-client'
 import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
+import labHeroImg from './assets/lab-hero.jpg'
 import CsvImportModal from './components/CsvImportModal.jsx'
 import PriorityBadge from './components/PriorityBadge.jsx'
 import AnalyticsPage from './pages/AnalyticsPage.jsx'
@@ -306,7 +307,13 @@ function Dashboard({ user, search, onReport }) {
   return <div className="page-content">
     <PageHeading eyebrow={dashboardCopy.eyebrow} title={`Good ${getGreeting()}, ${firstName(user.name)}.`} description={dashboardCopy.description} action={(isStudent || user.role === 'ADMIN') && <button className="button button-primary" onClick={onReport}><Plus size={17} /> Report a fault</button>} />
     {loadError && <ConnectionNotice message={loadError} onRetry={refresh} />}
-    <div className="welcome-strip"><div className="welcome-icon"><Activity size={18} /></div><div><b>Your labs, at a glance.</b><span>Every ticket has an owner. Every repair gets verified.</span></div><Link to="/issues">View all tickets <ArrowRight size={15} /></Link><div className="welcome-decoration" /></div>
+    <div className="welcome-strip">
+      <div className="welcome-icon"><Activity size={18} /></div>
+      <div><b>Your labs, at a glance.</b><span>Every ticket has an owner. Every repair gets verified.</span></div>
+      <img className="welcome-thumb" src={labHeroImg} alt="Campus engineering laboratory overview" />
+      <Link to="/issues">View all tickets <ArrowRight size={15} /></Link>
+      <div className="welcome-decoration" />
+    </div>
     <section className="stats-grid" aria-label="Ticket summary">
       {stats.map((stat) => <StatCard key={stat.label} {...stat} loading={loading} />)}
     </section>

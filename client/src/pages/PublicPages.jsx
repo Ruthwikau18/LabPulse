@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react'
 import {
   Activity, ArrowRight, Building2, CheckCircle2, Clock3, Cpu, Lock,
-  Mail, MapPin, Phone, ShieldCheck, UserCheck, UserPlus, Wrench,
+  Mail, MapPin, Menu, Phone, ShieldCheck, Sparkles, UserCheck, UserPlus, Wrench, X,
 } from 'lucide-react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
+import labCampusImg from '../assets/lab-campus.jpg'
+import labEquipmentImg from '../assets/lab-equipment.jpg'
+import labHeroImg from '../assets/lab-hero.jpg'
+import labTechnicianImg from '../assets/lab-technician.jpg'
 import api, { getErrorMessage } from '../services/api'
 
 const defaultSite = {
@@ -40,25 +44,36 @@ function useSiteInfo() {
 }
 
 function PublicLayout({ user, children }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+
   return (
     <div className="public-shell">
       <header className="public-nav-wrap">
         <div className="public-nav">
-          <Link className="brand" to="/">
+          <Link className="brand" to="/" onClick={() => setMenuOpen(false)}>
             <span className="brand-mark"><Activity size={18} /></span>
             labpulse<span className="brand-dot">.</span>
           </Link>
-          <nav className="public-links" aria-label="Public navigation">
-            <NavLink to="/" end className={({ isActive }) => `public-link ${isActive ? 'public-link-active' : ''}`}>Home</NavLink>
-            <NavLink to="/about" className={({ isActive }) => `public-link ${isActive ? 'public-link-active' : ''}`}>About</NavLink>
-            <NavLink to="/contact" className={({ isActive }) => `public-link ${isActive ? 'public-link-active' : ''}`}>Contact Us</NavLink>
+          <button
+            type="button"
+            className="icon-button public-menu-toggle"
+            aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+          <nav className={`public-links ${menuOpen ? 'public-links-open' : ''}`} aria-label="Public navigation">
+            <NavLink to="/" end onClick={() => setMenuOpen(false)} className={({ isActive }) => `public-link ${isActive ? 'public-link-active' : ''}`}>Home</NavLink>
+            <NavLink to="/about" onClick={() => setMenuOpen(false)} className={({ isActive }) => `public-link ${isActive ? 'public-link-active' : ''}`}>About</NavLink>
+            <NavLink to="/contact" onClick={() => setMenuOpen(false)} className={({ isActive }) => `public-link ${isActive ? 'public-link-active' : ''}`}>Contact Us</NavLink>
             {user ? (
-              <Link className="button button-primary button-small" to="/">
-                Dashboard <ArrowRight size={14} />
+              <Link className="button button-primary" to="/" onClick={() => setMenuOpen(false)}>
+                Dashboard <ArrowRight size={15} />
               </Link>
             ) : (
-              <Link className="button button-primary button-small" to="/login">
-                Login <ArrowRight size={14} />
+              <Link className="button button-primary" to="/login" onClick={() => setMenuOpen(false)}>
+                Login <ArrowRight size={15} />
               </Link>
             )}
           </nav>
@@ -67,13 +82,31 @@ function PublicLayout({ user, children }) {
       <main className="public-main">{children}</main>
       <footer className="public-footer">
         <div className="public-footer-inner">
-          <span>© 2026 LabPulse · Smart Campus Lab Operations</span>
-          <div className="public-footer-links">
-            <Link to="/about">About</Link>
-            <Link to="/contact">Contact Us</Link>
-            <Link to="/login">User Login</Link>
-            <Link to="/admin-login">Admin Login</Link>
+          <div className="public-footer-brand">
+            <Link className="brand brand-light" to="/">
+              <span className="brand-mark"><Activity size={17} /></span>
+              labpulse<span className="brand-dot">.</span>
+            </Link>
+            <p>Accountable campus laboratory fault reporting, atomic repair workflows, and verified equipment readiness.</p>
           </div>
+          <div className="public-footer-cols">
+            <div>
+              <b>Platform</b>
+              <Link to="/">Home</Link>
+              <Link to="/about">About</Link>
+              <Link to="/contact">Contact Us</Link>
+            </div>
+            <div>
+              <b>Portals</b>
+              <Link to="/login">User Login</Link>
+              <Link to="/register">Register Account</Link>
+              <Link to="/admin-login">Admin Login</Link>
+            </div>
+          </div>
+        </div>
+        <div className="public-footer-bottom">
+          <span>© 2026 LabPulse · Smart Campus Lab Operations</span>
+          <span>Role-verified academic infrastructure platform</span>
         </div>
       </footer>
     </div>
@@ -82,39 +115,109 @@ function PublicLayout({ user, children }) {
 
 export function HomePage({ user }) {
   const { content, stats } = useSiteInfo()
+  const readinessPct = stats.totalEquipment
+    ? Math.round((stats.availableEquipment / stats.totalEquipment) * 100)
+    : 100
 
   return (
     <PublicLayout user={user}>
-      <section className="public-hero">
-        <div className="public-hero-copy">
-          <div className="eyebrow"><span className="eyebrow-line" /> {content.brandTagline.toUpperCase()}</div>
-          <h1>{content.heroTitle}</h1>
-          <p>{content.heroSubtitle}</p>
-          <div className="public-hero-actions">
-            <Link className="button button-primary" to="/login">
-              User Login & Register <ArrowRight size={16} />
-            </Link>
-            <Link className="button button-secondary" to="/admin-login">
-              <ShieldCheck size={16} /> Admin Login
-            </Link>
+      <section className="hero-banner">
+        <div className="hero-banner-grid">
+          <div className="hero-banner-copy">
+            <div className="hero-pill">
+              <Sparkles size={13} />
+              <span>{content.brandTagline}</span>
+            </div>
+            <h1>{content.heroTitle}</h1>
+            <p className="hero-subtitle">{content.heroSubtitle}</p>
+            <div className="public-hero-actions">
+              <Link className="button button-primary button-hero" to="/login">
+                User Login &amp; Register <ArrowRight size={16} />
+              </Link>
+              <Link className="button button-hero-ghost" to="/admin-login">
+                <ShieldCheck size={16} /> Admin Login
+              </Link>
+            </div>
+            <div className="hero-highlights">
+              <div><CheckCircle2 size={15} /><span>Server-stamped tickets</span></div>
+              <div><Wrench size={15} /><span>Atomic technician locking</span></div>
+              <div><ShieldCheck size={15} /><span>Independent repair verification</span></div>
+            </div>
+          </div>
+
+          <div className="hero-visual-stack">
+            <div className="hero-photo-frame">
+              <img
+                src={labHeroImg}
+                alt="Modern campus computer and electronics engineering laboratory with dual-monitor workstations and oscilloscopes"
+              />
+              <div className="hero-photo-overlay">
+                <span className="status-badge status-green"><i /> System Ready</span>
+                <small>Live campus telemetry</small>
+              </div>
+            </div>
+
+            <aside className="hero-telemetry-card" aria-label="Live campus status">
+              <div className="telemetry-stat">
+                <b>{stats.activeLabs}</b>
+                <small>Active labs</small>
+              </div>
+              <div className="telemetry-stat">
+                <b>{stats.totalEquipment}</b>
+                <small>Tracked assets</small>
+              </div>
+              <div className="telemetry-stat">
+                <b>{stats.availableEquipment}</b>
+                <small>Available ({readinessPct}%)</small>
+              </div>
+            </aside>
           </div>
         </div>
-        <aside className="public-hero-card" aria-label="Live campus status">
-          <div className="public-card-head">
-            <span className="status-badge status-green"><i /> System Ready</span>
-            <small>Server-verified state</small>
+      </section>
+
+      <section className="public-section">
+        <div className="public-section-head public-section-head-split">
+          <div>
+            <div className="eyebrow"><span className="eyebrow-line" /> BUILT FOR EVERY CAMPUS ROLE</div>
+            <h2>Designed around real laboratory teams</h2>
           </div>
-          <div className="public-stat-grid">
-            <div><b>{stats.activeLabs}</b><small>Active labs</small></div>
-            <div><b>{stats.totalEquipment}</b><small>Tracked assets</small></div>
-            <div><b>{stats.availableEquipment}</b><small>Available now</small></div>
-          </div>
-          <div className="public-workflow-mini">
-            <div><CheckCircle2 size={15} /><span><b>Strict role isolation:</b> users view & report; only admins modify website & inventory.</span></div>
-            <div><Wrench size={15} /><span><b>Atomic claims:</b> two technicians cannot claim the same ticket.</span></div>
-            <div><ShieldCheck size={15} /><span><b>Independent check:</b> repairs require separate verification before return to service.</span></div>
-          </div>
-        </aside>
+          <p>Strict role separation ensures students report effortlessly, technicians coordinate without collisions, and administrators govern every lab asset.</p>
+        </div>
+
+        <div className="showcase-grid">
+          <article className="showcase-card">
+            <div className="showcase-image-wrap">
+              <img src={labCampusImg} alt="Modern university engineering building atrium and campus courtyard" />
+              <span className="showcase-tag">Students &amp; Faculty</span>
+            </div>
+            <div className="showcase-body">
+              <h3>Instant fault reporting &amp; status clarity</h3>
+              <p>Inspect live lab availability, report hardware issues with photo proof, and follow every ticket transition from your personal dashboard.</p>
+            </div>
+          </article>
+
+          <article className="showcase-card">
+            <div className="showcase-image-wrap">
+              <img src={labTechnicianImg} alt="Lab technician inspecting electronics prototype board with digital oscilloscope and diagnostic tablet" />
+              <span className="showcase-tag">Technicians</span>
+            </div>
+            <div className="showcase-body">
+              <h3>Atomic claims &amp; diagnostic records</h3>
+              <p>Database-enforced locks prevent two technicians from claiming the same ticket while keeping root-cause diagnosis and repair notes searchable.</p>
+            </div>
+          </article>
+
+          <article className="showcase-card">
+            <div className="showcase-image-wrap">
+              <img src={labEquipmentImg} alt="Precision engineering lab equipment including digital oscilloscope, DC power supply, and workstation" />
+              <span className="showcase-tag">Verification &amp; Admin</span>
+            </div>
+            <div className="showcase-body">
+              <h3>Independent verification &amp; asset governance</h3>
+              <p>No repair closes unverified. Lab assistants sign off before assets return to AVAILABLE, backed by downtime analytics and audit trails.</p>
+            </div>
+          </article>
+        </div>
       </section>
 
       <section className="public-section">
@@ -124,22 +227,34 @@ export function HomePage({ user }) {
         </div>
         <div className="public-steps-grid">
           <article className="panel public-step-card">
-            <span className="public-step-num">01</span>
+            <div className="step-card-top">
+              <span className="public-step-num">01</span>
+              <span className="workflow-pill pill-amber">FAULTY</span>
+            </div>
             <h3>User reports fault</h3>
-            <p>Select lab, available equipment, category, priority, and optional photo. Equipment locks to FAULTY immediately.</p>
+            <p>Select lab, available equipment, category, priority, and optional photo. Equipment transitions to FAULTY immediately.</p>
           </article>
           <article className="panel public-step-card">
-            <span className="public-step-num">02</span>
+            <div className="step-card-top">
+              <span className="public-step-num">02</span>
+              <span className="workflow-pill pill-blue">UNDER_REPAIR</span>
+            </div>
             <h3>Technician claims</h3>
-            <p>Atomic database locking ensures one technician owns the repair and records diagnosis & action notes.</p>
+            <p>Atomic locking ensures one technician owns the repair and records diagnosis &amp; action notes cleanly.</p>
           </article>
           <article className="panel public-step-card">
-            <span className="public-step-num">03</span>
+            <div className="step-card-top">
+              <span className="public-step-num">03</span>
+              <span className="workflow-pill pill-violet">PENDING_CHECK</span>
+            </div>
             <h3>Independent verification</h3>
             <p>A lab assistant or administrator verifies the fix (or returns it with a reason) before status returns to AVAILABLE.</p>
           </article>
           <article className="panel public-step-card">
-            <span className="public-step-num">04</span>
+            <div className="step-card-top">
+              <span className="public-step-num">04</span>
+              <span className="workflow-pill pill-green">AVAILABLE</span>
+            </div>
             <h3>Admin governance</h3>
             <p>Only administrators can add, edit, or delete labs, equipment, categories, accounts, and website content.</p>
           </article>
@@ -151,17 +266,22 @@ export function HomePage({ user }) {
           <div className="eyebrow"><span className="eyebrow-line" /> ABOUT LABPULSE</div>
           <h2>{content.aboutHeading}</h2>
           <p>{content.aboutBody}</p>
-          <Link className="text-button" to="/about">Read more about LabPulse <ArrowRight size={14} /></Link>
+          <Link className="button button-secondary" style={{ width: 'fit-content', marginTop: 'auto' }} to="/about">
+            Read more about LabPulse <ArrowRight size={15} />
+          </Link>
         </div>
-        <div className="panel public-band-card">
-          <div className="eyebrow"><span className="eyebrow-line" /> CONTACT & SUPPORT</div>
+        <div className="panel public-band-card public-band-card-accent">
+          <div className="eyebrow"><span className="eyebrow-line" /> CONTACT &amp; SUPPORT</div>
           <h2>Reach campus lab operations</h2>
           <p>Questions about lab access, equipment onboarding, or account permissions? Send a message directly to the admin desk.</p>
           <div className="public-contact-quick">
-            <span><Mail size={14} /> {content.contactEmail}</span>
-            <span><Clock3 size={14} /> {content.supportHours}</span>
+            <span><Mail size={15} /> {content.contactEmail}</span>
+            <span><Clock3 size={15} /> {content.supportHours}</span>
+            <span><MapPin size={15} /> {content.contactAddress}</span>
           </div>
-          <Link className="text-button" to="/contact">Open Contact Us <ArrowRight size={14} /></Link>
+          <Link className="button button-primary" style={{ width: 'fit-content', marginTop: 'auto' }} to="/contact">
+            Open Contact Us <ArrowRight size={15} />
+          </Link>
         </div>
       </section>
     </PublicLayout>
@@ -169,37 +289,71 @@ export function HomePage({ user }) {
 }
 
 export function AboutPage({ user }) {
-  const { content } = useSiteInfo()
+  const { content, stats } = useSiteInfo()
 
   return (
     <PublicLayout user={user}>
-      <section className="public-page-header">
-        <div className="eyebrow"><span className="eyebrow-line" /> ABOUT US</div>
-        <h1>{content.aboutHeading}</h1>
-        <p>{content.aboutBody}</p>
+      <section className="about-hero-split">
+        <div className="about-hero-copy">
+          <div className="eyebrow"><span className="eyebrow-line" /> ABOUT US</div>
+          <h1>{content.aboutHeading}</h1>
+          <p>{content.aboutBody}</p>
+          <div className="about-metrics-row">
+            <div><b>{stats.activeLabs}</b><small>Active Campus Labs</small></div>
+            <div><b>{stats.totalEquipment}</b><small>Registered Instruments</small></div>
+            <div><b>4 Roles</b><small>Isolated Access Tiers</small></div>
+          </div>
+          <div className="public-hero-actions" style={{ marginTop: 22 }}>
+            <Link className="button button-primary" to="/login">Access Workspace <ArrowRight size={15} /></Link>
+            <Link className="button button-secondary" to="/contact">Contact Lab Desk</Link>
+          </div>
+        </div>
+        <div className="about-hero-media">
+          <img src={labTechnicianImg} alt="Lab engineer verifying benchtop hardware diagnostics" />
+        </div>
       </section>
 
-      <section className="public-steps-grid" style={{ marginTop: 18 }}>
+      <section className="public-steps-grid" style={{ marginTop: 28 }}>
         <article className="panel public-step-card">
-          <Building2 size={20} style={{ color: '#0d907e', marginBottom: 8 }} />
+          <div className="pillar-icon"><Building2 size={20} /></div>
           <h3>Centralized Lab Records</h3>
-          <p>Every computer, projector, and lab instrument has a unique asset tag, location, and live workflow status.</p>
+          <p>Every computer, oscilloscope, projector, and lab instrument has a unique asset tag, room location, and live workflow status.</p>
         </article>
         <article className="panel public-step-card">
-          <UserCheck size={20} style={{ color: '#0d907e', marginBottom: 8 }} />
-          <h3>User & Admin Separation</h3>
-          <p>Students and visitors can browse equipment availability, submit fault reports, and track their own tickets — without changing website records.</p>
+          <div className="pillar-icon"><UserCheck size={20} /></div>
+          <h3>User &amp; Admin Separation</h3>
+          <p>Students browse equipment availability, submit fault reports, and track their own tickets without altering website records.</p>
         </article>
         <article className="panel public-step-card">
-          <Lock size={20} style={{ color: '#0d907e', marginBottom: 8 }} />
-          <h3>Auditability & Integrity</h3>
-          <p>Every state transition and administrative change is timestamped, server-validated, and logged in MongoDB.</p>
+          <div className="pillar-icon"><Lock size={20} /></div>
+          <h3>Auditability &amp; Integrity</h3>
+          <p>Every state transition, repair note, and administrative change is timestamped, server-validated, and logged in MongoDB.</p>
         </article>
         <article className="panel public-step-card">
-          <Cpu size={20} style={{ color: '#0d907e', marginBottom: 8 }} />
+          <div className="pillar-icon"><Cpu size={20} /></div>
           <h3>Real-Time Operations</h3>
           <p>Socket.IO broadcasts role-scoped ticket state changes alongside downtime and repeat-fault analytics.</p>
         </article>
+      </section>
+
+      <section className="about-equipment-band">
+        <div className="about-equipment-media">
+          <img src={labEquipmentImg} alt="Calibrated engineering instruments on laboratory workbench" />
+        </div>
+        <div className="about-equipment-copy">
+          <div className="eyebrow"><span className="eyebrow-line" /> LIFECYCLE GUARANTEES</div>
+          <h2>Mandatory independent sign-off on every repair</h2>
+          <p>A technician cannot verify their own repair. LabPulse enforces an independent check by a Lab Assistant or Administrator before faulty assets return to student use.</p>
+          <div className="lifecycle-strip">
+            <span className="workflow-pill pill-green">AVAILABLE</span>
+            <ArrowRight size={14} />
+            <span className="workflow-pill pill-amber">FAULTY</span>
+            <ArrowRight size={14} />
+            <span className="workflow-pill pill-blue">UNDER_REPAIR</span>
+            <ArrowRight size={14} />
+            <span className="workflow-pill pill-violet">PENDING_VERIFICATION</span>
+          </div>
+        </div>
       </section>
     </PublicLayout>
   )
@@ -237,13 +391,13 @@ export function ContactPage({ user }) {
       </section>
 
       <div className="public-contact-grid">
-        <section className="panel">
-          <div className="panel-heading"><div><h2>Send a message</h2><p>Messages are delivered to the administrator inbox.</p></div></div>
+        <section className="panel contact-form-panel">
+          <div className="panel-heading"><div><h2>Send a message</h2><p>Messages are delivered directly to the administrator inbox.</p></div></div>
           <form className="report-form" onSubmit={submit}>
-            <label htmlFor="contact-name">Your name<input id="contact-name" maxLength={100} minLength={2} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required /></label>
-            <label htmlFor="contact-email">Email address<input id="contact-email" type="email" maxLength={254} value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required /></label>
-            <label htmlFor="contact-subject">Subject<input id="contact-subject" maxLength={140} minLength={3} value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} required /></label>
-            <label htmlFor="contact-message">Message<textarea id="contact-message" rows="4" maxLength={2000} minLength={10} value={form.message} onChange={(event) => setForm({ ...form, message: event.target.value })} required /></label>
+            <label htmlFor="contact-name">Your name<input id="contact-name" maxLength={100} minLength={2} placeholder="Enter your full name" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} required /></label>
+            <label htmlFor="contact-email">Email address<input id="contact-email" type="email" maxLength={254} placeholder="you@campus.edu" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} required /></label>
+            <label htmlFor="contact-subject">Subject<input id="contact-subject" maxLength={140} minLength={3} placeholder="Lab access, new workstation, or account help" value={form.subject} onChange={(event) => setForm({ ...form, subject: event.target.value })} required /></label>
+            <label htmlFor="contact-message">Message<textarea id="contact-message" rows="5" maxLength={2000} minLength={10} placeholder="Share details about your campus lab inquiry..." value={form.message} onChange={(event) => setForm({ ...form, message: event.target.value })} required /></label>
             {error && <div className="form-error" role="alert">{error}</div>}
             {sent && <div className="import-summary" role="status">Your message has been sent to the campus administrator.</div>}
             <div className="modal-actions">
@@ -252,15 +406,20 @@ export function ContactPage({ user }) {
           </form>
         </section>
 
-        <aside className="panel report-guide-panel">
-          <h2>Support desk details</h2>
-          <p style={{ color: '#86929b', fontSize: 10, margin: 0 }}>Managed directly by the campus administrator.</p>
-          <dl className="contact-details-list">
-            <div><dt><Mail size={14} /> Email</dt><dd>{content.contactEmail}</dd></div>
-            <div><dt><Phone size={14} /> Phone</dt><dd>{content.contactPhone}</dd></div>
-            <div><dt><MapPin size={14} /> Location</dt><dd>{content.contactAddress}</dd></div>
-            <div><dt><Clock3 size={14} /> Hours</dt><dd>{content.supportHours}</dd></div>
-          </dl>
+        <aside className="panel contact-aside-card">
+          <div className="contact-aside-media">
+            <img src={labCampusImg} alt="Campus Engineering Block B building exterior" />
+          </div>
+          <div className="contact-aside-body">
+            <h2>Support desk details</h2>
+            <p className="contact-aside-sub">Managed directly by the campus administrator.</p>
+            <dl className="contact-details-list">
+              <div><dt><Mail size={14} /> Email</dt><dd>{content.contactEmail}</dd></div>
+              <div><dt><Phone size={14} /> Phone</dt><dd>{content.contactPhone}</dd></div>
+              <div><dt><MapPin size={14} /> Location</dt><dd>{content.contactAddress}</dd></div>
+              <div><dt><Clock3 size={14} /> Hours</dt><dd>{content.supportHours}</dd></div>
+            </dl>
+          </div>
         </aside>
       </div>
     </PublicLayout>
@@ -329,11 +488,18 @@ export function AuthPortalPage({ initialMode = 'user', onLogin }) {
 
   const isAdmin = mode === 'admin'
   const isRegister = mode === 'register'
+  const storyPhoto = isAdmin ? labEquipmentImg : labHeroImg
 
   return (
     <PublicLayout user={null}>
       <main className="login-page login-page-embedded">
         <section className={`login-story ${isAdmin ? 'login-story-admin' : ''}`}>
+          <img
+            className="login-story-bg"
+            src={storyPhoto}
+            alt={isAdmin ? 'Engineering laboratory workstation hardware' : 'Campus laboratory interior'}
+          />
+          <div className="login-story-scrim" />
           <div className="brand brand-light">
             <span className="brand-mark"><Activity size={19} /></span>
             labpulse<span className="brand-dot">.</span>
@@ -343,7 +509,7 @@ export function AuthPortalPage({ initialMode = 'user', onLogin }) {
               <span className="eyebrow-line" /> {isAdmin ? 'ADMINISTRATOR CONTROL' : isRegister ? 'NEW CAMPUS ACCOUNT' : 'CAMPUS USER ACCESS'}
             </div>
             <h1>
-              {isAdmin ? <>Manage labs,<br /><em>users & site.</em></> : isRegister ? <>Create your<br /><em>user account.</em></> : <>Every repair<br />has a <em>clear next step.</em></>}
+              {isAdmin ? <>Manage labs,<br /><em>users &amp; site.</em></> : isRegister ? <>Create your<br /><em>user account.</em></> : <>Every repair<br />has a <em>clear next step.</em></>}
             </h1>
             <p>
               {isAdmin
@@ -359,7 +525,6 @@ export function AuthPortalPage({ initialMode = 'user', onLogin }) {
               <span><b>Role-enforced access</b><small>{isAdmin ? 'Administrator credentials required' : 'User workspace is read-only for site settings'}</small></span>
             </div>
           </div>
-          <div className="story-orbit orbit-one" /><div className="story-orbit orbit-two" />
         </section>
 
         <section className="login-panel">
@@ -375,7 +540,7 @@ export function AuthPortalPage({ initialMode = 'user', onLogin }) {
             </button>
           </div>
 
-          <div className="login-heading" style={{ marginTop: 26 }}>
+          <div className="login-heading" style={{ marginTop: 24 }}>
             <h2>{isAdmin ? 'Administrator Sign In' : isRegister ? 'Create User Account' : 'User Sign In'}</h2>
             <p>
               {isAdmin
